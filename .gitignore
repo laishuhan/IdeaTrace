@@ -1,0 +1,18 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local credentials and machine-specific files
+.ideatrace-key
+.env
+.env.*
+!.env.example
+.DS_Store
+.pytest_cache/

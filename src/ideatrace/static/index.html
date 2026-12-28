@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IdeaTrace · 创意查新</title>
+<style>
+  /* ---- Apple design tokens (design-md/apple/DESIGN.md) ---- */
+  :root {
+    --primary: #0066cc;
+    --primary-focus: #0071e3;
+    --ink: #1d1d1f;
+    --ink-muted-80: #333333;
+    --ink-muted-48: #7a7a7a;
+    --canvas: #ffffff;
+    --parchment: #f5f5f7;
+    --hairline: rgba(0, 0, 0, 0.08);
+    --on-primary: #ffffff;
+    --radius-pill: 9999px;
+    --font-display: "SF Pro Display", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-text: "SF Pro Text", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    background: var(--parchment);
+    color: var(--ink);
+    font-family: var(--font-text);
+    font-size: 17px;
+    line-height: 1.47;
+    letter-spacing: -0.374px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- Layout: 单列居中，无导航、无页脚 ---- */
+  .page {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 24px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---- Hero：仅 "just ask it" + 输入框 ---- */
+  .hero {
+    padding-top: 22vh;
+    padding-bottom: 40px;
+    text-align: center;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hero h1 {
+    font-family: var(--font-display);
+    font-size: 56px;
+    font-weight: 600;
+    line-height: 1.07;
+    letter-spacing: -0.28px;
+    margin-bottom: 40px;
+  }
+
+  /* ---- 输入区：Apple pill search-input + 蓝色圆形发送 ---- */
+  form.composer {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--canvas);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-pill);
+    padding: 6px 6px 6px 22px;
+  }
+
+  form.composer:focus-within {
+    border-color: var(--primary-focus);
+    outline: 2px solid var(--primary-focus);
+    outline-offset: 1px;
+  }
+
+  #input {
+    flex: 1;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-family: var(--font-text);
+    font-size: 17px;
+    line-height: 1.4;
+    color: var(--ink);
+    padding: 8px 0;
+  }
+
+  #input::placeholder { color: var(--ink-muted-48); }
+
+  button.send {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 18px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s ease;
+  }
+
+  button.send:hover { background: var(--primary-focus); }
+  button.send:active { transform: scale(0.95); }
+  button.send:disabled { background: var(--ink-muted-48); cursor: default; }
+
+  /* ---- 对话线程：干净的白/羊皮纸卡片，无阴影 ---- */
+  .thread {
+    width: 100%;
+    padding-bottom: 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .msg {
+    max-width: 560px;
+    border-radius: 18px;
+    padding: 16px 20px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+
+  .msg.user {
+    align-self: flex-end;
+    background: var(--canvas);
+    border: 1px solid var(--hairline);
+  }
+
+  .msg.assistant {
+    align-self: flex-start;
+    background: var(--canvas);
+  }
+
+  .msg.error { color: #d70015; }
+
+  .cursor::after {
+    content: "▍";
+    color: var(--primary);
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---- 对话开始后：hero 收缩为紧凑头部 ---- */
+  body.has-thread .hero {
+    padding-top: 48px;
+    padding-bottom: 24px;
+  }
+
+  body.has-thread .hero h1 {
+    font-size: 34px;
+    margin-bottom: 24px;
+  }
+
+  /* ---- 响应式 ---- */
+  @media (max-width: 640px) {
+    .hero { padding-top: 18vh; }
+    .hero h1 { font-size: 40px; }
+    body.has-thread .hero h1 { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <h1>今天有什么新想法吗？</h1>
+      <form class="composer" id="composer" autocomplete="off">
+        <input id="input" type="text" placeholder="和我聊聊你的新想法…" aria-label="提问">
+        <button class="send" id="send" type="submit" aria-label="发送">→</button>
+      </form>
+    </header>
+    <section class="thread" id="thread" aria-live="polite"></section>
+  </main>
+
+<script>
+  const input = document.getElementById("input");
+  const send = document.getElementById("send");
+  const form = document.getElementById("composer");
+  const thread = document.getElementById("thread");
+
+  let busy = false;
+
+  function addMsg(role, text) {
+    const el = document.createElement("div");
+    el.className = "msg " + role;
+    el.textContent = text;
+    thread.appendChild(el);
+    return el;
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const question = input.value.trim();
+    if (!question || busy) return;
+
+    busy = true;
+    send.disabled = true;
+    input.value = "";
+    document.body.classList.add("has-thread");
+
+    addMsg("user", question);
+    const reply = addMsg("assistant", "");
+    reply.classList.add("cursor");
+
+    try {
+      const resp = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: question }] }),
+      });
+      if (!resp.ok || !resp.body) throw new Error("HTTP " + resp.status);
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buf = "";
+      let text = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+
+        let idx;
+        while ((idx = buf.indexOf("\n\n")) !== -1) {
+          const raw = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          if (!raw.startsWith("data: ")) continue;
+          const data = raw.slice(6).trim();
+          if (data === "[DONE]") break;
+          try {
+            const obj = JSON.parse(data);
+            if (obj.error) throw new Error(obj.error);
+            if (obj.delta) {
+              text += obj.delta;
+              reply.textContent = text;
+              window.scrollTo(0, document.body.scrollHeight);
+            }
+          } catch (err) { /* 跳过坏帧 */ }
+        }
+      }
+      reply.classList.remove("cursor");
+      if (!text) reply.textContent = "（无回答）";
+    } catch (err) {
+      reply.classList.remove("cursor");
+      reply.classList.add("error");
+      reply.textContent = "调用失败：" + err.message;
+    } finally {
+      busy = false;
+      send.disabled = false;
+      input.focus();
+    }
+  });
+</script>
+</body>
+</html>

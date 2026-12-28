@@ -1,0 +1,24 @@
+[project]
+name = "ideatrace"
+version = "0.1.0"
+description = "IdeaTrace — 基于多源检索的创意查新智能体"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "openai>=3.8.0",
+    "requests>=2.34.2",
+]
+
+[project.scripts]
+ideatrace = "ideatrace:main"
+ideatrace-web = "ideatrace.web:main"
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
